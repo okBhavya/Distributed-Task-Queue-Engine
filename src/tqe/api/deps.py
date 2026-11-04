@@ -4,7 +4,10 @@ import logging
 from collections.abc import AsyncGenerator
 
 from fastapi import HTTPException, status
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from tqe.broker.redis_broker import RedisBroker
 from tqe.config import settings
@@ -39,9 +42,9 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     try:
         async with get_async_session() as session:
             yield session
-    except HTTPException:
+    except (HTTPException, StarletteHTTPException, RequestValidationError):
         raise
-    except Exception as exc:
+    except (SQLAlchemyError, OSError, ConnectionError) as exc:
         logger.error("Database connection failure: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

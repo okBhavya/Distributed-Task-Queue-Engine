@@ -1,0 +1,32 @@
+{
+  "total_jobs": 5000,
+  "worker_count": 50,
+  "total_elapsed_seconds": 16.847,
+  "processing_elapsed_seconds": 0.952,
+  "throughput_jobs_per_sec": 5254.1,
+  "throughput_jobs_per_min": 315246.2,
+  "queue_wait_ms": {
+    "p50": 46.0,
+    "p95": 10913.1,
+    "p99": 14500.97
+  },
+  "run_time_ms": {
+    "p50": 87.0,
+    "p95": 500.0,
+    "p99": 874.0
+  },
+  "memory_mb": {
+    "before": 50.63,
+    "after": 115.89,
+    "growth": 65.26
+  },
+  "connections": {
+    "redis_clients_before": 2,
+    "redis_clients_after": 51,
+    "pg_conns_before": 2,
+    "pg_conns_after": 2
+  },
+  "errors": 0,
+  "deadlocks": 0,
+  "invariants_valid": true
+}

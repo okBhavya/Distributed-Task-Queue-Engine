@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -17,7 +18,7 @@ from tqe.worker.runner import WorkerRunner
 
 
 @pytest.fixture
-async def broker_and_db() -> tuple[RedisBroker, None]:
+async def broker_and_db() -> AsyncIterator[tuple[RedisBroker, None]]:
     await reset_engine()
     b = RedisBroker(settings.redis_url)
     await b.client.flushdb()
@@ -101,6 +102,7 @@ async def test_persister_consumes_and_updates_postgres(
     # Claim and Ack in Redis
     claimed = await broker.claim("persister-q", "worker-p", count=1)
     assert len(claimed) == 1
+    assert claimed[0].lease_token is not None
     await broker.ack(
         claimed[0].id, "persister-q", "worker-p", claimed[0].lease_token, result={"success": 1}
     )

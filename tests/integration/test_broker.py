@@ -1,5 +1,6 @@
 import asyncio
 import random
+from collections.abc import AsyncIterator
 
 import pytest
 
@@ -10,7 +11,7 @@ from tqe.models import Job, JobStatus
 
 
 @pytest.fixture
-async def broker() -> RedisBroker:
+async def broker() -> AsyncIterator[RedisBroker]:
     b = RedisBroker(settings.redis_url)
     await b.client.flushdb()
     yield b
@@ -64,6 +65,7 @@ async def test_ack_success_and_stale_lease(broker: RedisBroker) -> None:
     await broker.enqueue(job)
     claimed = await broker.claim("default", "w1", 1)
     c = claimed[0]
+    assert c.lease_token is not None
 
     # Stale lease ack
     ok, msg = await broker.ack(c.id, "default", "w1", "bad-token", result={"ok": 1})
@@ -91,6 +93,7 @@ async def test_nack_retry_then_dlq_boundary(broker: RedisBroker) -> None:
     claimed = await broker.claim("default", "w1", 1)
     c1 = claimed[0]
     assert c1.attempts == 1
+    assert c1.lease_token is not None
 
     ok, outcome = await broker.nack(
         c1.id, "default", "w1", c1.lease_token, error="err1", backoff_ms=0
@@ -103,6 +106,7 @@ async def test_nack_retry_then_dlq_boundary(broker: RedisBroker) -> None:
     claimed2 = await broker.claim("default", "w1", 1)
     c2 = claimed2[0]
     assert c2.attempts == 2
+    assert c2.lease_token is not None
 
     ok, outcome = await broker.nack(
         c2.id, "default", "w1", c2.lease_token, error="err2", backoff_ms=0
@@ -121,6 +125,7 @@ async def test_nack_non_retryable(broker: RedisBroker) -> None:
     await broker.enqueue(job)
     claimed = await broker.claim("default", "w1", 1)
     c = claimed[0]
+    assert c.lease_token is not None
 
     ok, outcome = await broker.nack(
         c.id, "default", "w1", c.lease_token, error="fatal", non_retryable=True
@@ -138,18 +143,16 @@ async def test_extend_lease_and_cancellation(broker: RedisBroker) -> None:
     await broker.enqueue(job)
     claimed = await broker.claim("default", "w1", 1, lease_duration_ms=1000)
     c = claimed[0]
+    assert c.lease_token is not None
+    token: str = c.lease_token
 
     # Normal extension
-    statuses = await broker.extend_lease(
-        "default", "w1", [(c.id, c.lease_token)], lease_duration_ms=2000
-    )
+    statuses = await broker.extend_lease("default", "w1", [(c.id, token)], lease_duration_ms=2000)
     assert statuses == ["OK"]
 
     # Request cancellation
     await broker.cancel(c.id, "default")
-    statuses = await broker.extend_lease(
-        "default", "w1", [(c.id, c.lease_token)], lease_duration_ms=2000
-    )
+    statuses = await broker.extend_lease("default", "w1", [(c.id, token)], lease_duration_ms=2000)
     assert statuses == ["CANCEL_REQUESTED"]
 
     # Lost lease extension
@@ -164,6 +167,7 @@ async def test_release_preserves_attempt(broker: RedisBroker) -> None:
     claimed = await broker.claim("default", "w1", 1)
     c = claimed[0]
     assert c.attempts == 1
+    assert c.lease_token is not None
 
     ok, msg = await broker.release(c.id, "default", "w1", c.lease_token)
     assert ok is True
@@ -213,7 +217,9 @@ async def test_requeue_from_dlq(broker: RedisBroker) -> None:
     job = Job(task="fail", queue="default", max_attempts=1)
     await broker.enqueue(job)
     claimed = await broker.claim("default", "w1", 1)
-    await broker.nack(claimed[0].id, "default", "w1", claimed[0].lease_token, error="oops")
+    tok = claimed[0].lease_token
+    assert tok is not None
+    await broker.nack(claimed[0].id, "default", "w1", tok, error="oops")
 
     # Requeue from DLQ
     ok, msg = await broker.requeue_dlq(job.id, "default", reset_attempts=True)
@@ -272,7 +278,8 @@ async def test_randomized_stateful_invariant(broker: RedisBroker) -> None:
         elif action == "claim":
             claimed = await broker.claim(q, worker_id="rand_w", count=random.randint(1, 3))
             for c in claimed:
-                active_leases[c.id] = c.lease_token
+                if c.lease_token is not None:
+                    active_leases[c.id] = c.lease_token
 
         elif action == "ack" and active_leases:
             jid = random.choice(list(active_leases.keys()))

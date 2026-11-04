@@ -73,7 +73,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-API_DEFAULT = os.getenv("TQE_API_URL", "http://localhost:8000")
+API_DEFAULT = os.getenv("TQE_API_URL", os.getenv("API_URL", "http://localhost:8000"))
 
 # --- SIDEBAR CONTROLS (Live outside fragment to avoid re-triggering inputs) ---
 st.sidebar.title("⚡ TQE Control Center")
@@ -391,4 +391,5 @@ def render_live_dashboard(api_url: str) -> None:
 
 
 # Execute live dashboard
-render_live_dashboard(api_base)
+if __name__ == "__main__":
+    render_live_dashboard(api_base)

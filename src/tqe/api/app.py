@@ -87,6 +87,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(stats.router)
 
     app.mount("/api/v1", api_v1)
+    app.mount("/v1", api_v1)
 
     return app
 

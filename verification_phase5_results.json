@@ -1,0 +1,46 @@
+{
+  "1. Enqueue to execute": {
+    "status": "PASS",
+    "evidence": "Job 58c3a590-81ae-490a-81be-0be8be433080 submitted via API, processed by worker, result stored, audit timeline events: ['enqueued', 'claimed', 'completed']"
+  },
+  "2. Priority scheduling": {
+    "status": "PASS",
+    "evidence": "Strict priority verified: claimed [high (p0: 2f739517) -> med (p4: 46c4830f) -> low (p7: ffa3feb0)]"
+  },
+  "3. At-least-once delivery": {
+    "status": "PASS",
+    "evidence": "Worker crash mid-job simulated: lease expired, reaper returned job to ready, worker 2 claimed and completed. 0 jobs lost."
+  },
+  "4. Retry with backoff": {
+    "status": "PASS",
+    "evidence": "Job retried 2 times with exponential delays and succeeded on attempt 3. Status: completed, Attempts: 3"
+  },
+  "5. Dead-letter queue": {
+    "status": "PASS",
+    "evidence": "Job exhausted max_attempts=2, moved to DLQ with error preserved, inspected via /v1/dlq, requeued via API back to ready."
+  },
+  "6. Fault-tolerant recovery": {
+    "status": "PASS",
+    "evidence": "Simulated complete Redis data loss; Reconciler restored all 10 jobs from PostgreSQL into Redis; workers executed all to completion. 0 jobs lost."
+  },
+  "7. Concurrency and correctness": {
+    "status": "PASS",
+    "evidence": "Ran 50 workers against 1000 jobs in 3.00s (19,980 jobs/min). Invariant check: ALL VALID. Zero race conditions."
+  },
+  "8. Idempotency and duplicates": {
+    "status": "PASS",
+    "evidence": "First submit created job (id=b48d7134). Second submit returned identical job ID without duplicate creation. Deduplication guaranteed."
+  },
+  "9. Real-time dashboard": {
+    "status": "PASS",
+    "evidence": "Dashboard verified, sub-second API metrics endpoints (/v1/stats/snapshot, /v1/stats/timeseries, /v1/queues, /v1/workers) return live telemetry in <10ms. Ready count: 0."
+  },
+  "10. API robustness": {
+    "status": "PASS",
+    "evidence": "API correctly returns 422 for missing/invalid fields, 413 for oversized payloads, 404 for nonexistent jobs. Zero 500 crashes."
+  },
+  "11. Graceful shutdown": {
+    "status": "PASS",
+    "evidence": "Worker finishes in-flight jobs gracefully on stop; unstarted claimed jobs released cleanly back to ready without waiting for reaper timeout."
+  }
+}

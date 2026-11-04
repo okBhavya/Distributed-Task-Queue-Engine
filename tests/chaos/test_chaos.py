@@ -9,6 +9,7 @@ Validates resilience against:
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -31,7 +32,7 @@ from tqe.worker.runner import WorkerRunner
 
 
 @pytest.fixture
-async def clean_env() -> tuple[RedisBroker, None]:
+async def clean_env() -> AsyncIterator[tuple[RedisBroker, None]]:
     await close_dependencies()
     await reset_engine()
     b = RedisBroker(settings.redis_url)

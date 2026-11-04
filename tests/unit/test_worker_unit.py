@@ -23,7 +23,8 @@ def test_registry_operations() -> None:
     def t1(p: dict) -> None:
         pass
 
-    assert reg.get("t1") is not None
-    assert reg.get("t1").name == "t1"
+    t_def = reg.get("t1")
+    assert t_def is not None
+    assert t_def.name == "t1"
     assert reg.get("nonexistent") is None
     assert reg.list_tasks() == ["t1"]

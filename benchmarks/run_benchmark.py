@@ -14,7 +14,7 @@ import random
 import statistics
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from tqe.broker.invariant import QueueInvariantChecker
 from tqe.broker.redis_broker import RedisBroker
@@ -318,10 +318,12 @@ async def run_benchmark(
     )
     t1_status = "PASSED [OK]" if results["target_1_throughput_10k_passed"] else "FAILED [X]"
     t2_status = "PASSED [OK]" if results["target_2_failure_under_0_5_pct_passed"] else "FAILED [X]"
-    q_p50 = results["queue_wait_ms"]["p50"]
-    q_p99 = results["queue_wait_ms"]["p99"]
-    r_p50 = results["run_time_ms"]["p50"]
-    r_p99 = results["run_time_ms"]["p99"]
+    q_wait = cast(dict[str, float], results["queue_wait_ms"])
+    r_time = cast(dict[str, float], results["run_time_ms"])
+    q_p50 = q_wait["p50"]
+    q_p99 = q_wait["p99"]
+    r_p50 = r_time["p50"]
+    r_p99 = r_time["p99"]
     inv_c = results["invariants_checked_during_run"]
 
     print(f"Target 1 (>= 10,000/min):    {t1_status}")

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 
 import pytest
 
@@ -10,7 +11,7 @@ from tqe.worker.runner import WorkerRunner
 
 
 @pytest.fixture
-async def broker() -> RedisBroker:
+async def broker() -> AsyncIterator[RedisBroker]:
     b = RedisBroker(settings.redis_url)
     await b.client.flushdb()
     yield b
