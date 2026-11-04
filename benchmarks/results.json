@@ -1,0 +1,29 @@
+{
+  "timestamp": "2026-11-04T13:47:02.945171+00:00",
+  "total_jobs": 15000,
+  "noop_jobs": 13485,
+  "flaky_jobs": 1500,
+  "poison_jobs": 15,
+  "completed_jobs": 14978,
+  "dlq_jobs": 0,
+  "poison_in_dlq": 15,
+  "unexpected_failures": 7,
+  "total_duration_seconds": 29.81,
+  "sustained_throughput_jobs_per_min": 30149.5,
+  "final_failure_rate_pct": 0.047,
+  "target_1_throughput_10k_passed": true,
+  "target_2_failure_under_0_5_pct_passed": true,
+  "worker_chaos_injected": true,
+  "worker_recovery_time_seconds": 2.1,
+  "queue_wait_ms": {
+    "p50": 5.0,
+    "p95": 43.1,
+    "p99": 88.24
+  },
+  "run_time_ms": {
+    "p50": 20.0,
+    "p95": 244.0,
+    "p99": 270.4
+  },
+  "invariants_checked_during_run": 0
+}
