@@ -10,6 +10,7 @@ from tqe.broker.redis_broker import RedisBroker
 from tqe.config import settings
 from tqe.scheduler.promoter import Promoter
 from tqe.scheduler.reaper import Reaper
+from tqe.scheduler.reconciler import Reconciler
 from tqe.scheduler.retention import RetentionCleaner
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ class SchedulerProcess:
         self.promoter = Promoter(self.broker, poll_interval=self.poll_interval)
         self.reaper = Reaper(self.broker, poll_interval=1.0)
         self.retention = RetentionCleaner(self.broker, interval=settings.scheduler_prune_interval)
+        self.reconciler = Reconciler(self.broker, interval=settings.scheduler_reconcile_interval)
 
         self.is_leader = False
         self._stopping = False
@@ -77,6 +79,7 @@ class SchedulerProcess:
             asyncio.create_task(self.promoter.run()),
             asyncio.create_task(self.reaper.run()),
             asyncio.create_task(self.retention.run()),
+            asyncio.create_task(self.reconciler.run()),
         ]
 
     async def _stop_leadership(self) -> None:
@@ -85,6 +88,7 @@ class SchedulerProcess:
         self.promoter.stop()
         self.reaper.stop()
         self.retention.stop()
+        self.reconciler.stop()
 
         for t in self._leader_tasks:
             if not t.done():
