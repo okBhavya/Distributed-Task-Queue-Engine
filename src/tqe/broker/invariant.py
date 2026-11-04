@@ -88,27 +88,32 @@ async def check_job_invariant(
     )
 
 
+SNAPSHOT_LUA = """
+return {
+    redis.call('ZRANGE', KEYS[1], 0, -1),
+    redis.call('ZRANGE', KEYS[2], 0, -1),
+    redis.call('ZRANGE', KEYS[3], 0, -1),
+    redis.call('ZRANGE', KEYS[4], 0, -1)
+}
+"""
+
+
 async def check_all_invariants(
     client: aioredis.Redis,
     queue: str,
 ) -> None:
-    """Scans all jobs in a queue's active sets and verifies pairwise mutual exclusion."""
-    ready_ids = {
-        m.decode() if isinstance(m, bytes) else m
-        for m in await client.zrange(ready_key(queue), 0, -1)
-    }
-    delayed_ids = {
-        m.decode() if isinstance(m, bytes) else m
-        for m in await client.zrange(delayed_key(queue), 0, -1)
-    }
-    processing_ids = {
-        m.decode() if isinstance(m, bytes) else m
-        for m in await client.zrange(processing_key(queue), 0, -1)
-    }
-    dlq_ids = {
-        m.decode() if isinstance(m, bytes) else m
-        for m in await client.zrange(dlq_key(queue), 0, -1)
-    }
+    """Atomically scans all jobs in a queue's active sets and verifies mutual exclusion."""
+    keys = [
+        ready_key(queue),
+        delayed_key(queue),
+        processing_key(queue),
+        dlq_key(queue),
+    ]
+    raw_sets = await client.eval(SNAPSHOT_LUA, 4, *keys)
+    ready_ids = {m.decode() if isinstance(m, bytes) else m for m in raw_sets[0]}
+    delayed_ids = {m.decode() if isinstance(m, bytes) else m for m in raw_sets[1]}
+    processing_ids = {m.decode() if isinstance(m, bytes) else m for m in raw_sets[2]}
+    dlq_ids = {m.decode() if isinstance(m, bytes) else m for m in raw_sets[3]}
 
     # Pairwise intersection checks
     if ready_delayed := ready_ids & delayed_ids:
@@ -123,3 +128,18 @@ async def check_all_invariants(
         raise InvariantViolation(f"Overlap between delayed and dlq: {delayed_dlq}")
     if proc_dlq := processing_ids & dlq_ids:
         raise InvariantViolation(f"Overlap between processing and dlq: {proc_dlq}")
+
+
+class QueueInvariantChecker:
+    """Convenience helper for auditing queue state invariants."""
+
+    def __init__(self, broker: Any) -> None:
+        self.broker = broker
+
+    async def verify_queue_invariants(self, queue: str) -> None:
+        """Verify mutual exclusion across all active sets in queue."""
+        await check_all_invariants(self.broker.client, queue)
+
+    async def verify_job(self, queue: str, job_id: str) -> dict[str, Any]:
+        """Verify invariant for a single job."""
+        return await check_job_invariant(self.broker.client, queue, job_id)
