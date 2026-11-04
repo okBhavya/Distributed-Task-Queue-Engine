@@ -318,11 +318,11 @@ async def run_benchmark(
     )
     t1_status = "PASSED [OK]" if results["target_1_throughput_10k_passed"] else "FAILED [X]"
     t2_status = "PASSED [OK]" if results["target_2_failure_under_0_5_pct_passed"] else "FAILED [X]"
-    q_p50 = results['queue_wait_ms']['p50']
-    q_p99 = results['queue_wait_ms']['p99']
-    r_p50 = results['run_time_ms']['p50']
-    r_p99 = results['run_time_ms']['p99']
-    inv_c = results['invariants_checked_during_run']
+    q_p50 = results["queue_wait_ms"]["p50"]
+    q_p99 = results["queue_wait_ms"]["p99"]
+    r_p50 = results["run_time_ms"]["p50"]
+    r_p99 = results["run_time_ms"]["p99"]
+    inv_c = results["invariants_checked_during_run"]
 
     print(f"Target 1 (>= 10,000/min):    {t1_status}")
     print(f"Final Failure Rate:          {results['final_failure_rate_pct']:.3f}% (Target < 0.5%)")

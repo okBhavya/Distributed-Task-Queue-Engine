@@ -164,6 +164,7 @@ Register custom async task handlers using the `@task` decorator:
 from tqe.worker.registry import registry, task
 from tqe.worker.retry import NonRetryableError
 
+
 # Standard idempotent async task
 @task(name="send_welcome_email", max_attempts=3, timeout_seconds=10.0)
 async def send_welcome_email(payload: dict) -> dict:
@@ -173,10 +174,12 @@ async def send_welcome_email(payload: dict) -> dict:
     # Simulate network call...
     return {"status": "sent", "recipient": email}
 
+
 # CPU-intensive task dispatched automatically to ProcessPoolExecutor
 @task(name="hash_artifact", cpu_bound=True, timeout_seconds=30.0)
 def hash_artifact(payload: dict) -> dict:
     import hashlib
+
     data = payload.get("data", "").encode()
     return {"hash": hashlib.sha256(data).hexdigest()}
 ```

@@ -55,10 +55,7 @@ async def check_admission_control(broker: RedisBroker, queue: str) -> None:
         lengths = await broker.get_queue_lengths(queue)
         total = lengths.get("ready", 0) + lengths.get("delayed", 0)
         if total >= settings.max_queue_depth:
-            msg = (
-                f"Queue '{queue}' depth ({total}) exceeds capacity "
-                f"({settings.max_queue_depth})"
-            )
+            msg = f"Queue '{queue}' depth ({total}) exceeds capacity ({settings.max_queue_depth})"
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=msg,

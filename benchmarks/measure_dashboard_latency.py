@@ -20,7 +20,7 @@ async def run_latency_probe(samples: int = 50) -> dict[str, Any]:
 
     print(f"Running dashboard latency measurement ({samples} samples)...")
 
-    for i in range(samples):
+    for _ in range(samples):
         # Record an event in Redis metrics
         t_event = time.time()
         sec = int(t_event)
@@ -32,14 +32,11 @@ async def run_latency_probe(samples: int = 50) -> dict[str, Any]:
 
         # Fetch snapshot
         t_req = time.time()
-        snapshot = await collector.get_snapshot(cache_ttl_ms=0)
+        await collector.get_snapshot(cache_ttl_ms=0)
         t_resp = time.time()
 
-        gen_at = snapshot["generated_at"] / 1000.0
         # Pipeline fetch latency
         pipeline_ms = (t_resp - t_req) * 1000.0
-        # Age of data relative to response
-        age_ms = (t_resp - gen_at) * 1000.0
 
         latencies_ms.append(pipeline_ms)
         await asyncio.sleep(0.02)
@@ -47,8 +44,16 @@ async def run_latency_probe(samples: int = 50) -> dict[str, Any]:
     await broker.close()
 
     p50 = statistics.median(latencies_ms)
-    p95 = statistics.quantiles(latencies_ms, n=20)[18] if len(latencies_ms) >= 20 else max(latencies_ms)
-    p99 = statistics.quantiles(latencies_ms, n=100)[98] if len(latencies_ms) >= 100 else max(latencies_ms)
+    p95 = (
+        statistics.quantiles(latencies_ms, n=20)[18]
+        if len(latencies_ms) >= 20
+        else max(latencies_ms)
+    )
+    p99 = (
+        statistics.quantiles(latencies_ms, n=100)[98]
+        if len(latencies_ms) >= 100
+        else max(latencies_ms)
+    )
     mean_val = statistics.mean(latencies_ms)
 
     result = {
