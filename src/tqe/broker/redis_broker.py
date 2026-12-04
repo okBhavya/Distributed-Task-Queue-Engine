@@ -16,6 +16,7 @@ from tqe.broker.keys import (
     worker_key,
     workers_set_key,
 )
+from tqe.config import settings
 from tqe.models import Job, JobStatus
 
 LUA_DIR = Path(__file__).parent / "lua"
@@ -26,7 +27,13 @@ class RedisBroker:
 
     def __init__(self, redis_url: str) -> None:
         self.redis_url = redis_url
-        self.client: aioredis.Redis = aioredis.from_url(redis_url, decode_responses=True)
+        self.client: aioredis.Redis = aioredis.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_timeout=settings.redis_socket_timeout,
+            socket_connect_timeout=settings.redis_socket_connect_timeout,
+            max_connections=settings.redis_max_connections,
+        )
         self._sha_cache: dict[str, str] = {}
         self._script_sources: dict[str, str] = {}
         self._load_script_sources()

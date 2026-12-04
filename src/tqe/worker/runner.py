@@ -30,7 +30,7 @@ class WorkerRunner:
     def __init__(
         self,
         queues: list[str] | None = None,
-        concurrency: int = 20,
+        concurrency: int | None = None,
         worker_id: str | None = None,
         redis_url: str | None = None,
         registry: TaskRegistry | None = None,
@@ -38,7 +38,10 @@ class WorkerRunner:
         lease_duration: float = 10.0,
     ) -> None:
         self.queues = queues or settings.worker_queues
-        self.concurrency = concurrency or settings.worker_concurrency
+        resolved_concurrency = settings.worker_concurrency if concurrency is None else concurrency
+        if resolved_concurrency <= 0:
+            raise ValueError(f"Worker concurrency must be positive, got {resolved_concurrency}")
+        self.concurrency = resolved_concurrency
         self.worker_id = worker_id or f"worker-{uuid4().hex[:8]}"
         self.redis_url = redis_url or settings.redis_url
         self.registry = registry or default_registry
@@ -153,6 +156,34 @@ class WorkerRunner:
         finally:
             await self._graceful_shutdown()
 
+    async def _safe_nack(
+        self,
+        job: Job,
+        error: str,
+        traceback_text: str = "",
+        backoff_ms: int = 0,
+        non_retryable: bool = False,
+    ) -> None:
+        """Negative-acknowledges a job and logs broker failures without masking task cleanup."""
+        try:
+            await self.broker.nack(
+                job_id=job.id,
+                queue=job.queue,
+                worker_id=self.worker_id,
+                lease_token=job.lease_token or "",
+                error=error,
+                traceback=traceback_text,
+                backoff_ms=backoff_ms,
+                non_retryable=non_retryable,
+            )
+        except Exception as nack_err:
+            logger.error(
+                "Failed to nack job %s: %s",
+                job.id,
+                nack_err,
+                extra={"job_id": job.id, "worker_id": self.worker_id, "attempt": job.attempts},
+            )
+
     async def _execute_job(self, job: Job) -> None:
         """Executes a single claimed job with timeout, retry, and DLQ handling."""
         current_job_id.set(job.id)
@@ -226,13 +257,10 @@ class WorkerRunner:
                 err_msg,
                 extra={"job_id": job.id, "worker_id": self.worker_id, "attempt": job.attempts},
             )
-            await self.broker.nack(
-                job_id=job.id,
-                queue=job.queue,
-                worker_id=self.worker_id,
-                lease_token=job.lease_token or "",
+            await self._safe_nack(
+                job,
                 error=err_msg,
-                traceback=tb,
+                traceback_text=tb,
                 backoff_ms=backoff_ms,
                 non_retryable=False,
             )
@@ -280,13 +308,10 @@ class WorkerRunner:
                 backoff_ms,
                 extra={"job_id": job.id, "worker_id": self.worker_id, "attempt": job.attempts},
             )
-            await self.broker.nack(
-                job_id=job.id,
-                queue=job.queue,
-                worker_id=self.worker_id,
-                lease_token=job.lease_token or "",
+            await self._safe_nack(
+                job,
                 error=err_msg,
-                traceback=tb,
+                traceback_text=tb,
                 backoff_ms=backoff_ms,
                 non_retryable=False,
             )

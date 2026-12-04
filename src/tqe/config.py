@@ -15,7 +15,13 @@ class Settings(BaseSettings):
 
     # Core Connections
     redis_url: str = "redis://localhost:6379/0"
+    redis_socket_timeout: float = 5.0
+    redis_socket_connect_timeout: float = 5.0
+    redis_max_connections: int = 50
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/tqe"
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout: float = 30.0
 
     # Logging
     log_level: str = "INFO"
